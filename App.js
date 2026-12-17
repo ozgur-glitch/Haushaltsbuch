@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
@@ -594,6 +595,16 @@ export default function App() {
         barStyle="light-content"
       />
 
+      {/* Statisch fixierter Panorama-Header (bewegt sich beim Scrollen nicht mit) */}
+      <ImageBackground
+        source={HEADER_IMAGE}
+        style={[
+          styles.headerBanner,
+          { paddingTop: statusBarOffset }
+        ]}
+        resizeMode="cover"
+      />
+
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
@@ -604,16 +615,6 @@ export default function App() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Panorama-Header mit statischem Hintergrundbild (ohne Text-Überschrift) */}
-          <ImageBackground
-            source={HEADER_IMAGE}
-            style={[
-              styles.headerBanner,
-              { paddingTop: statusBarOffset }
-            ]}
-            resizeMode="cover"
-          />
-
           {/* Ehemals im Header platzierte Elemente: Aktives Profil & Einstellungen */}
           <View style={styles.metaBar}>
             <View style={[styles.activeProfileBadge, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
