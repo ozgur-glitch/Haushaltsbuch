@@ -12,11 +12,14 @@ import {
   Modal,
   Switch,
   KeyboardAvoidingView,
-  ScrollView
+  ScrollView,
+  ImageBackground
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
+
+const HEADER_IMAGE = require('./header.png');
 
 const STORAGE_KEY = '@haushaltsbuch_profiles_v42';
 const THEME_KEY = '@haushaltsbuch_theme_v1';
@@ -25,7 +28,7 @@ export default function App() {
   const [profiles, setProfiles] = useState(['Haushalt Standard']);
   const [activeProfile, setActiveProfile] = useState('Haushalt Standard');
   const [allTransactions, setAllTransactions] = useState({ 'Haushalt Standard': [] });
-  
+
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -170,7 +173,7 @@ export default function App() {
         const fileContent = await FileSystem.readAsStringAsync(fileUri, {
           encoding: FileSystem.EncodingType.UTF8,
         });
-        
+
         const parsed = JSON.parse(fileContent);
 
         if (parsed.profiles && parsed.transactions) {
@@ -178,19 +181,19 @@ export default function App() {
           setAllTransactions(parsed.transactions);
           setActiveProfile(parsed.profiles[0]);
           setSettingsVisible(false);
-          Alert.alert("Erfolg", "Backup erfolgreich aus JSON-Datei importiert!");
+          Alert.alert('Erfolg', 'Backup erfolgreich aus JSON-Datei importiert!');
         } else if (Array.isArray(parsed)) {
           setProfiles(['Haushalt Standard']);
           setAllTransactions({ 'Haushalt Standard': parsed });
           setActiveProfile('Haushalt Standard');
           setSettingsVisible(false);
-          Alert.alert("Erfolg", "Backup erfolgreich aus JSON-Datei importiert!");
+          Alert.alert('Erfolg', 'Backup erfolgreich aus JSON-Datei importiert!');
         } else {
-          Alert.alert("Fehler", "Die ausgewählte Datei hat ein ungültiges Format.");
+          Alert.alert('Fehler', 'Die ausgewählte Datei hat ein ungültiges Format.');
         }
       }
     } catch (e) {
-      Alert.alert("Fehler beim Import", "Die Datei konnte nicht gelesen oder verarbeitet werden.");
+      Alert.alert('Fehler beim Import', 'Die Datei konnte nicht gelesen oder verarbeitet werden.');
     }
   };
 
@@ -232,9 +235,9 @@ export default function App() {
       return;
     }
 
-    const updatedProfiles = profiles.map(p => p === targetProfileToEdit ? trimmed : p);
+    const updatedProfiles = profiles.map(p => (p === targetProfileToEdit ? trimmed : p));
     const updatedTransactions = { ...allTransactions };
-    
+
     if (targetProfileToEdit !== trimmed) {
       updatedTransactions[trimmed] = updatedTransactions[targetProfileToEdit] || [];
       delete updatedTransactions[targetProfileToEdit];
@@ -289,7 +292,7 @@ export default function App() {
     const day = parseInt(cleaned.substring(0, 2), 10);
     const month = parseInt(cleaned.substring(2, 4), 10) - 1;
     const year = parseInt(cleaned.substring(4, 8), 10);
-    
+
     const date = new Date(year, month, day);
     if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
       return null;
@@ -485,7 +488,7 @@ export default function App() {
   };
 
   const periodTransactions = getPeriodTransactions();
-  
+
   const totalDueAmount = periodTransactions.reduce((sum, t) => sum + t.amount, 0);
   const doneAmount = periodTransactions.filter(t => t.isDone).reduce((sum, t) => sum + t.amount, 0);
   const remainingOpenAmount = periodTransactions.filter(t => !t.isDone).reduce((sum, t) => sum + t.amount, 0);
@@ -524,16 +527,18 @@ export default function App() {
     groupedByCreditor[key] += t.amount;
   });
 
-  const creditorStatsList = Object.keys(groupedByCreditor).map(title => {
-    const amount = groupedByCreditor[title];
-    const percentage = totalStatsExpenseAmount > 0 ? (amount / totalStatsExpenseAmount) * 100 : 0;
-    return { title, amount, percentage };
-  }).sort((a, b) => b.amount - a.amount);
+  const creditorStatsList = Object.keys(groupedByCreditor)
+    .map(title => {
+      const amount = groupedByCreditor[title];
+      const percentage = totalStatsExpenseAmount > 0 ? (amount / totalStatsExpenseAmount) * 100 : 0;
+      return { title, amount, percentage };
+    })
+    .sort((a, b) => b.amount - a.amount);
 
   const getPercentageColor = (pct) => {
     if (pct < 10) return '#10B981';
     if (pct < 20) return '#F59E0B';
-    
+
     const ratio = Math.min((pct - 20) / 80, 1);
     const r = Math.round(239 - ratio * (239 - 127));
     const g = Math.round(68 - ratio * (68 - 29));
@@ -545,7 +550,7 @@ export default function App() {
     let list = [];
     if (activeTab === 'expenses') {
       list = currentTransactions.filter(t => !t.isDone);
-      
+
       list.sort((a, b) => {
         if (expenseSortBy === 'date') {
           const numA = dateToNumber(a.dueDate) || 0;
@@ -579,29 +584,45 @@ export default function App() {
   };
 
   const isBalanceFilteredManually = balanceStartDate.length > 0 || balanceEndDate.length > 0;
+  const statusBarOffset = Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
-      <StatusBar barStyle={darkMode ? 'light-content' : 'dark-content'} />
+      <StatusBar
+        translucent={Platform.OS === 'android'}
+        backgroundColor="transparent"
+        barStyle="light-content"
+      />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-        <ScrollView 
+        <ScrollView
           contentContainerStyle={{ paddingBottom: 250 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={[styles.headerTitle, { color: theme.text }]}>Haushaltsbuch</Text>
-              <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '600' }}>Aktives Profil: {activeProfile}</Text>
+          {/* Panorama-Header mit statischem Hintergrundbild (ohne Text-Überschrift) */}
+          <ImageBackground
+            source={HEADER_IMAGE}
+            style={[
+              styles.headerBanner,
+              { paddingTop: statusBarOffset }
+            ]}
+            resizeMode="cover"
+          />
+
+          {/* Ehemals im Header platzierte Elemente: Aktives Profil & Einstellungen */}
+          <View style={styles.metaBar}>
+            <View style={[styles.activeProfileBadge, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+              <Text style={[styles.activeProfileBadgeText, { color: theme.accent }]} numberOfLines={1}>
+                Aktives Profil: {activeProfile}
+              </Text>
             </View>
             <TouchableOpacity
-              style={[styles.settingsButton, { backgroundColor: theme.cardBg }]}
+              style={[styles.settingsButton, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
               onPress={() => setSettingsVisible(true)}
             >
               <Text style={{ color: theme.text, fontSize: 18 }}>⚙️</Text>
@@ -802,13 +823,13 @@ export default function App() {
                 <TextInput
                   ref={startDateRef}
                   style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-                  placeholder={isRecurring ? "Startdatum (DDMMJJJJ)" : "Fälligkeitsdatum (DDMMJJJJ)"}
+                  placeholder={isRecurring ? 'Startdatum (DDMMJJJJ)' : 'Fälligkeitsdatum (DDMMJJJJ)'}
                   placeholderTextColor={theme.subText}
                   keyboardType="numeric"
                   maxLength={8}
                   value={startDate}
                   onChangeText={setStartDate}
-                  returnKeyType={isRecurring ? "next" : "done"}
+                  returnKeyType={isRecurring ? 'next' : 'done'}
                   onSubmitEditing={() => {
                     if (isRecurring) {
                       endDateRef.current?.focus();
@@ -1083,8 +1104,8 @@ export default function App() {
               <Switch value={darkMode} onValueChange={toggleTheme} />
             </View>
 
-            <TouchableOpacity 
-              style={[styles.actionButton, { backgroundColor: '#8B5CF6' }]} 
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: '#8B5CF6' }]}
               onPress={() => { setSettingsVisible(false); setManageProfilesVisible(true); }}
             >
               <Text style={styles.actionButtonText}>✏️ Profile verwalten & umbenennen</Text>
@@ -1098,8 +1119,8 @@ export default function App() {
               <Text style={styles.actionButtonText}>📂 Backup Importieren (JSON)</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity 
-              style={[styles.actionButton, { backgroundColor: '#10B981' }]} 
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: '#10B981' }]}
               onPress={() => { setSettingsVisible(false); setManualVisible(true); }}
             >
               <Text style={styles.actionButtonText}>📖 Benutzerhandbuch öffnen</Text>
@@ -1120,7 +1141,7 @@ export default function App() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.cardBg, maxHeight: '80%' }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>Profile verwalten</Text>
-            
+
             <ScrollView showsVerticalScrollIndicator={false}>
               {profiles.map((prof) => (
                 <View key={prof} style={styles.profileManageRow}>
@@ -1178,7 +1199,7 @@ export default function App() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.cardBg }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>Neues Profil erstellen</Text>
-            
+
             <TextInput
               style={[styles.input, { color: theme.text, borderColor: theme.border }]}
               placeholder="Profilname (z.B. WG, Auto, Urlaub)"
@@ -1201,46 +1222,62 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* Benutzerhandbuch Modal */}
+      {/* Einsteigerfreundliches Benutzerhandbuch Modal */}
       <Modal visible={manualVisible} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.cardBg, maxHeight: '80%' }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>📖 Benutzerhandbuch</Text>
-            
+          <View style={[styles.modalContent, { backgroundColor: theme.cardBg, maxHeight: '85%' }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>📖 Benutzerhandbuch für Einsteiger</Text>
+
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={[styles.manualHeading, { color: theme.text }]}>1. Profile (Haushalte) & Umbenennen</Text>
+              <Text style={[styles.manualHeading, { color: theme.text }]}>Willkommen – so startest du in 30 Sekunden</Text>
               <Text style={[styles.manualText, { color: theme.subText }]}>
-                Über die obere Leiste wechselst du schnell zwischen Profilen. Neue Profile erstellst du mit „+ Neues Profil“. Über ⚙️ Einstellungen ➔ „Profile verwalten & umbenennen“ kannst du bestehende Profile jederzeit umbenennen.
+                Diese App hilft dir, deine monatlichen Ausgaben und offenen Rechnungen im Blick zu behalten. Deine Daten werden automatisch auf deinem Gerät gespeichert.
               </Text>
 
-              <Text style={[styles.manualHeading, { color: theme.text }]}>2. Grafische Übersicht & Prozentanzeige</Text>
+              <Text style={[styles.manualHeading, { color: theme.text }]}>1. Erste Ausgabe eintragen (Tab „Neu“)</Text>
               <Text style={[styles.manualText, { color: theme.subText }]}>
-                Der Hauptbereich zeigt dir auf einen Blick:{'\n'}
-                • **Gesamt Fällig:** Alle Ausgaben des Monats/Zeitraums.{'\n'}
-                • **Grüne Kachel (✓ Erledigt):** Bereits bezahlte Beträge samt prozentualem Anteil.{'\n'}
-                • **Rote Kachel (⏳ Noch Offen):** Verbleibender Restbetrag samt prozentualem Anteil.{'\n'}
-                • **Fortschrittsbalken:** Ein kombinierter visueller Balken zeigt das Verhältnis zwischen erledigten (grün) und offenen (rot) Ausgaben.
+                • **Beschreibung:** Gib an, wofür oder an wen gezahlt wird (z. B. „Miete“, „Strom“ oder „Netflix“). Tipp: Nutze für denselben Anbieter immer denselben Namen, damit die Statistik alles sauber zusammenfasst.{'\n'}
+                • **Betrag:** Trage den Betrag in Euro ein (Komma oder Punkt sind möglich, z. B. „650,00“).{'\n'}
+                • **Datum im Format DDMMJJJJ:** Gib Tag, Monat und Jahr ohne Punkte ein – also 8 Ziffern (z. B. „15052026“ für den 15.05.2026). Lässt du das Feld bei einer Einzelausgabe leer, wird automatisch das heutige Datum verwendet.{'\n'}
+                • **Serieneintrag:** Schalte den Schalter ein, wenn eine Ausgabe regelmäßig wiederkehrt (z. B. monatlich „1 Mo“). Lege Startdatum und Enddatum fest – die App erstellt alle Termine automatisch.
               </Text>
 
-              <Text style={[styles.manualHeading, { color: theme.text }]}>3. Offene Ausgaben & Sortierung</Text>
+              <Text style={[styles.manualHeading, { color: theme.text }]}>2. Monatsübersicht verstehen</Text>
               <Text style={[styles.manualText, { color: theme.subText }]}>
-                Offene Ausgaben werden standardmäßig nach der anstehendsten Frist (Datum) sortiert. Über die Sortier-Leiste kannst du flexibel zwischen **Frist (Datum)** und **Beschreibung** umschalten.
+                Oben im Tab „Neu“ siehst du sofort deinen aktuellen Monat (oder einen selbst gewählten Zeitraum):{'\n'}
+                • **Gesamt Fällig:** Summe aller Ausgaben im Zeitraum.{'\n'}
+                • **✓ Erledigt (Grün):** Bereits bezahlte Beträge und ihr Prozentanteil.{'\n'}
+                • **⏳ Noch Offen (Rot):** Noch offene Beträge und ihr Prozentanteil.{'\n'}
+                • **Balken:** Zeigt visuell, wie viel Prozent schon erledigt und wie viel noch offen ist.
               </Text>
 
-              <Text style={[styles.manualHeading, { color: theme.text }]}>4. Statistik & Prozentfarben</Text>
+              <Text style={[styles.manualHeading, { color: theme.text }]}>3. Ausgaben abhaken, bearbeiten & suchen</Text>
               <Text style={[styles.manualText, { color: theme.subText }]}>
-                Die Ausgabenstatistik fasst Ausgaben nach Forderer zusammen. Die Prozentbalken sind farblich abgestimmt:{'\n'}
-                • Unter 10%: Grün{'\n'}
-                • 10% bis 19,99%: Gelb{'\n'}
-                • Ab 20% bis 100%: Rot (wird bei höheren Prozentwerten automatisch dunkler).
+                • **Ausgaben (Offen):** Hier stehen alle noch nicht bezahlten Posten. Tippe auf **✓ Erledigt**, sobald du bezahlt hast – der Eintrag wandert in den Tab **Erledigt** (und lässt sich dort mit **↩ Rückgängig** jederzeit wieder zurückholen).{'\n'}
+                • **Sortieren & Suchen:** Sortiere offene Posten nach **Frist (Datum)** oder **Beschreibung** und nutze das Suchfeld oben.{'\n'}
+                • **Bearbeiten & Löschen:** Tippe auf den Text eines Eintrags, um Titel, Betrag oder Datum zu ändern, oder auf **✕**, um ihn zu löschen.
               </Text>
 
-              <Text style={[styles.manualHeading, { color: theme.text }]}>5. Einstellungen, Dark Mode & Backup</Text>
+              <Text style={[styles.manualHeading, { color: theme.text }]}>4. Statistik prüfen (Tab „Statistik“)</Text>
               <Text style={[styles.manualText, { color: theme.subText }]}>
-                Im Einstellungs-Menü ⚙️ wählst du deinen bevorzugten Theme-Modus und kannst deine JSON-Backups sicher speichern oder laden.
+                Hier siehst du, wie hoch deine Gesamtausgaben sind und welchen Anteil einzelne Posten/Forderer daran haben. Optional kannst du oben einen Zeitraum („Von“ / „Bis“ im Format DDMMJJJJ) filtern.{'\n'}
+                • **Unter 10 %:** Grün{'\n'}
+                • **10 % bis 19,9 %:** Gelb{'\n'}
+                • **Ab 20 %:** Rot (wird bei höheren Anteilen dunkler)
               </Text>
 
-              <Text style={[styles.manualHeading, { color: theme.text }]}>6. Entwicklerinfo</Text>
+              <Text style={[styles.manualHeading, { color: theme.text }]}>5. Mehrere Profile nutzen (z. B. Privat, WG, Auto)</Text>
+              <Text style={[styles.manualText, { color: theme.subText }]}>
+                Über die Profilleiste wechselst du zwischen verschiedenen Haushalten oder Budgets und legst mit **+ Neues Profil** eigene Bereiche an. Unter **⚙️ Einstellungen ➔ Profile verwalten & umbenennen** kannst du Namen nachträglich ändern.
+              </Text>
+
+              <Text style={[styles.manualHeading, { color: theme.text }]}>6. Dark Mode & Datensicherung (⚙️ Einstellungen)</Text>
+              <Text style={[styles.manualText, { color: theme.subText }]}>
+                • **Dark Mode:** Schaltet zwischen hellem und dunklem Design um.{'\n'}
+                • **Backup Exportieren / Importieren (JSON):** Speichere eine Sicherheitskopie deiner Profile und Einträge auf deinem Gerät (z. B. vor einem Handywechsel) und lade sie bei Bedarf wieder ein.
+              </Text>
+
+              <Text style={[styles.manualHeading, { color: theme.text }]}>7. Entwicklerinfo</Text>
               <Text style={[styles.manualText, { color: theme.subText }]}>
                 Entwickler: Özgür Cetin{'\n'}
                 E-Mail: ozgur.cetin@web.de
@@ -1263,22 +1300,35 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
-  header: {
+  headerBanner: {
+    width: '100%',
+    height: 115,
+    justifyContent: 'flex-end',
+  },
+  metaBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingTop: 10,
+    paddingBottom: 6,
   },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
+  activeProfileBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    maxWidth: '80%',
+  },
+  activeProfileBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   settingsButton: {
     padding: 8,
     borderRadius: 10,
+    borderWidth: 1,
   },
   profileBar: {
     paddingHorizontal: 20,
